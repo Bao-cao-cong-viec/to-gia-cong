@@ -56,7 +56,7 @@
       background: transparent; text-align: left; }
     .thuc-don button:hover { background: var(--nen); }
     .thuc-don button:focus-visible { outline-color: var(--nhan); }
-    .duoi { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+    .duoi { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
       padding: 0 var(--phai) var(--day) var(--trai); background: var(--the); border-top: 1px solid var(--vien); }
     .duoi button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; padding: 4px 2px;
       border: 0; background: transparent; color: var(--phu); font-size: 13px; font-weight: 500; }
@@ -109,6 +109,7 @@
     .nhan-pt label { margin-bottom: 0; }
     .nhan-pt .lien-ket { margin: -11px 0; font-size: 15px; }
     .chon-pt { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .chon-pt.hai { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .chon-pt.bay { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .chon-pt label { position: relative; margin: 0; font-size: 15px; font-weight: 600; }
     .chon-pt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -118,7 +119,7 @@
     .chon-pt input:focus-visible + span { outline: 3px solid var(--nhan); outline-offset: 2px; }
     .chon-pt input:disabled { cursor: default; }
     .chon-pt input:disabled + span { opacity: .55; }
-    @media (max-width: 359px) { .chon-pt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 359px) { .chon-pt:not(.hai) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
     /* Ô gõ có danh sách xổ: điện thoại xổ rộng cả hàng, máy tính rộng bằng ô */
     .co-xo { position: relative; }
@@ -144,7 +145,8 @@
 
     /* Loại lỗi và ảnh lỗi: chỉ hiện khi trạng thái là NG */
     .loi-ng { display: grid; gap: 16px; padding: 14px; border: 1px solid #EDB9B9; border-radius: 10px; background: #FFF8F8; }
-    .loi-ng .ten-anh { font-size: 15px; font-weight: 500; }
+    .ten-anh { font-size: 15px; font-weight: 500; }
+    .ten-ds { margin: 24px 0 12px; }
     .anh-loi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .anh-loi li { position: relative; aspect-ratio: 1; list-style: none; }
     .anh-loi button { border: 0; cursor: pointer; }
@@ -321,6 +323,9 @@
     const CAC_PHAN_TRAM = [20, 40, 60, 80, 90];
     const VIEC_DEN = 'Xung EDM';   // loại việc đếm bằng DEN, mọi loại khác đếm bằng pcs
     const KHONG_MAY = 'Không dùng máy';
+    const MAY_KHAC = 'Máy khác';
+    const SU_CO = 'Sự cố';          // hai loại phiếu bảo trì, khớp Code.gs
+    const BAO_DUONG = 'Bảo dưỡng';
     const DONG_MOI_TRANG = 50;
     const DANG_ANH = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+={0,2}$/;
     const ANH_TOI_DA = 135000;     // ký tự của một data URL, khớp KHUC_ANH * SO_KHUC_ANH ở Code.gs
@@ -380,6 +385,7 @@
       loc: ['M4 6h16', 'M7 12h10', 'M10 18h4'],
       nap: ['M12 15V4', 'M7 8.5l5-5 5 5', 'M5 20h14'],
       anh: ['M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z', 'M12 16.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5z'],
+      baotri: ['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'],
       cai: ['M12 4v11', 'M7 10.5l5 5 5-5', 'M5 20h14']
     };
     function hinh(ten, co) {
@@ -788,10 +794,10 @@
       });
     }
     /**
-     * Ô chọn ảnh của phiếu NG. chup() trả {p, ds, xoa, daTai}; ds: [{khoa, anh, daGui}], xoa: khoa các ảnh đã gửi mà người dùng bỏ.
+     * Ô chọn ảnh của phiếu NG và phiếu bảo trì. nhan: chữ gọi ảnh. chup() trả {p, ds, xoa, daTai}; ds: [{khoa, anh, daGui}], xoa: khoa các ảnh đã gửi mà người dùng bỏ.
      * nap(p): lấy ảnh đã gửi của phiếu đang sửa; p null là phiếu mới.
      */
-    function khungAnhLoi() {
+    function khungAnhLoi(tenAnh) {
       const loi = el('p', { class: 'loi-o', role: 'alert', hidden: true });
       const dsO = el('ul', { class: 'anh-loi' });
       const tin = el('p', { class: 'nhac', role: 'status', hidden: true });
@@ -805,7 +811,7 @@
       nutChup.hidden = !window.matchMedia('(pointer: coarse)').matches; // máy tính không có nút chụp
       const nutChon = nut('Chọn ảnh', function () { oChonTep.click(); });
       const cacNut = el('div', { class: 'anh-nut' }, nutChup, nutChon, oChup, oChonTep);
-      const a = { goc: el('div', { role: 'group', 'aria-label': 'Ảnh lỗi' }, el('p', { class: 'ten-anh' }, 'Ảnh lỗi ', el('span', { class: 'phu-nhan' }, 'nếu có, tối đa ' + ANH_NG_TOI_DA + ' ảnh')),
+      const a = { goc: el('div', { role: 'group', 'aria-label': tenAnh }, el('p', { class: 'ten-anh' }, tenAnh + ' ', el('span', { class: 'phu-nhan' }, 'nếu có, tối đa ' + ANH_NG_TOI_DA + ' ảnh')),
         dsO, tin, cacNut, loi) };
       let d = { p: null, ds: [], xoa: [], daTai: true };
       let dangNen = 0;
@@ -816,11 +822,11 @@
         thay(dsO, d.ds.map(function (x, i) {
           const h = el('img', { alt: '' });
           h.src = x.anh;
-          return el('li', {}, el('button', { type: 'button', class: 'xem', 'aria-label': 'Xem ảnh lỗi ' + (i + 1), click: function () {
-            const to = el('img', { class: 'anh-to', alt: 'Ảnh lỗi ' + (i + 1) });
+          return el('li', {}, el('button', { type: 'button', class: 'xem', 'aria-label': 'Xem ' + tenAnh.toLowerCase() + ' ' + (i + 1), click: function () {
+            const to = el('img', { class: 'anh-to', alt: tenAnh + ' ' + (i + 1) });
             to.src = x.anh;
-            moHop('Ảnh lỗi ' + (i + 1), to, nut('Đóng', function () { dongHop(); }, 'chinh'));
-          } }, h), el('button', { type: 'button', class: 'bo', 'aria-label': 'Bỏ ảnh lỗi ' + (i + 1), click: function () {
+            moHop(tenAnh + ' ' + (i + 1), to, nut('Đóng', function () { dongHop(); }, 'chinh'));
+          } }, h), el('button', { type: 'button', class: 'bo', 'aria-label': 'Bỏ ' + tenAnh.toLowerCase() + ' ' + (i + 1), click: function () {
             d.ds.splice(d.ds.indexOf(x), 1);
             if (x.daGui) d.xoa.push(x.khoa);
             bao('');
@@ -870,6 +876,8 @@
       a.chup = function () { return { p: d.p, ds: d.ds.slice(), xoa: d.xoa.slice(), daTai: d.daTai }; };
       a.dangNen = function () { return dangNen > 0; };
       a.bao = bao;
+      /** Phiếu đã nhận ảnh không còn dùng được: coi như chưa gửi ảnh nào. */
+      a.guiLai = function () { d.xoa = []; d.ds.forEach(function (x) { x.daGui = false; }); };
       /** Gửi phần đã đổi lên phiếu p. Hỏng giữa chừng thì gọi lại sẽ gửi tiếp phần còn lại. tienDo(chữ) chạy trước mỗi ảnh. */
       a.gui = function (p, tienDo) {
         const moi = d.ds.filter(function (x) { return !x.daGui; });
@@ -1047,7 +1055,7 @@
     }
 
     function hetPhien(tin) {
-      if (app && ct) banNhap = { ma: ct.nguoi.ma, du: app.form.chup() };
+      if (app && ct) banNhap = { ma: ct.nguoi.ma, du: app.form.chup(), bt: app.baoTri && app.baoTri.chup(), man: app.man };
       const ma = ct && ct.nguoi.ma;
       roiApp();
       veDangNhap(tin, ma);
@@ -1151,26 +1159,31 @@
           return;
         }
         app = taoApp();
-        const cu = banNhap && banNhap.ma === d.nguoi.ma ? banNhap.du : null;
+        const cu = banNhap && banNhap.ma === d.nguoi.ma ? banNhap : null;
         banNhap = null;
+        let veBaoTri = false;
         if (cu) {
-          app.form.nap(cu);
-          if (app.form.coNoiDung()) tinNhanh('Đã khôi phục phiếu đang nhập.');
+          app.form.nap(cu.du);
+          if (cu.bt && app.baoTri) app.baoTri.nap(cu.bt);
+          const coBT = !!app.baoTri && app.baoTri.coNoiDung();
+          veBaoTri = coBT && cu.man === 'baotri';
+          if (coBT || app.form.coNoiDung()) tinNhanh('Đã khôi phục phiếu đang nhập.');
         }
-        app.mo('nhap');
+        app.mo(veBaoTri ? 'baotri' : 'nhap');
       }).catch(function (e) {
         if (!boQua(e)) cong('Báo cáo công việc', khoiLoi(e.code ? e : LOI_MANG, khoiDong));
       });
     }
 
     // ------------------------------------------------------------ Khung trang
-    const TEN_MAN = { nhap: 'Nhập phiếu', lichsu: 'Lịch sử', homnay: 'Hôm nay', tiendo: 'Tiến độ', nhanvien: 'Nhân viên', doipin: 'Đổi PIN' };
+    const TEN_MAN = { nhap: 'Nhập phiếu', baotri: 'BT-BD máy', lichsu: 'Lịch sử', homnay: 'Hôm nay', tiendo: 'Tiến độ', nhanvien: 'Nhân viên', doipin: 'Đổi PIN' };
 
     function taoApp() {
       const toTruong = ct.nguoi.vaiTro === 'totruong';
       const a = { man: '', form: taoForm() };
       const cac = { nhap: a.form, lichsu: manLichSu(), homnay: manHomNay(), tiendo: manTienDo(), doipin: manDoiPin() };
       if (toTruong) cac.nhanvien = manNhanVien();
+      if (ct.baoTri) cac.baotri = a.baoTri = manBaoTri(); // máy chủ bản cũ chưa có phần bảo trì
 
       const nutMuc = [];
       const muc = function (ten, chu, co) {
@@ -1180,11 +1193,11 @@
       };
       const mucRa = function () { return el('button', { type: 'button', click: dangXuat }, hinh('ra'), 'Đăng xuất'); };
       const mucNap = function () { return toTruong && el('button', { type: 'button', click: hoiNapDuAn }, hinh('nap'), 'Nạp dự án'); };
-      const chinh = ['nhap', 'lichsu', 'homnay', 'tiendo'];
+      const chinh = ['nhap'].concat(ct.baoTri ? 'baotri' : [], ['lichsu', 'homnay', 'tiendo']);
 
       const ben = el('nav', { class: 'ben', 'aria-label': 'Các mục' }, el('p', { class: 'ten-to' }, 'Tổ gia công'),
         chinh.concat(toTruong ? 'nhanvien' : []).map(function (t) { return muc(t); }),
-        el('div', { class: 'ben-cuoi' }, el('p', {}, ct.nguoi.ten, el('span', {}, (toTruong ? 'Tổ trưởng' : 'Thợ') + ' · ' + ct.nguoi.ma)), mucNap(), muc('doipin'), nutCai('', true), mucRa()));
+        el('div', { class: 'ben-cuoi' }, el('p', {}, ct.nguoi.ten, el('span', {}, (toTruong ? 'Tổ trưởng' : 'Nhân viên') + ' · ' + ct.nguoi.ma)), mucNap(), muc('doipin'), nutCai('', true), mucRa()));
 
       const thucDon = el('div', { class: 'thuc-don', id: 'thuc-don', hidden: true }, toTruong && muc('nhanvien'), mucNap(), muc('doipin'), nutCai('', true), mucRa());
       const nutNguoi = el('button', { type: 'button', class: 'dau-nguoi', 'aria-expanded': 'false', 'aria-controls': 'thuc-don',
@@ -1200,7 +1213,7 @@
         keydown: function (e) { if (e.key === 'Escape' && !thucDon.hidden) { moThucDon(false); nutNguoi.focus(); } } },
         ben, dau,
         el('main', {}, tenChinh, Object.keys(cac).map(function (t) { return cac[t].goc; })),
-        el('nav', { class: 'duoi', 'aria-label': 'Các mục chính' }, chinh.map(function (t) { return muc(t, t === 'nhap' ? 'Nhập' : ''); })));
+        el('nav', { class: 'duoi', 'aria-label': 'Các mục chính' }, chinh.map(function (t) { return muc(t, { nhap: 'Nhập', baotri: 'BT-BD' }[t]); })));
 
       a.veTen = function () {
         const ten = a.man === 'nhap' && a.form.dangSua() ? 'Sửa phiếu' : TEN_MAN[a.man];
@@ -1291,7 +1304,7 @@
       const dsKhuon = el('datalist', { id: 'goi-y-khuon' }); // cho ô lọc khuôn ở Lịch sử và Tiến độ
       const anh = khungAnh(true);
       const coLoaiLoi = !!dm.loailoi; // máy chủ bản cũ chưa nhận loại lỗi và ảnh lỗi
-      const anhLoi = khungAnhLoi();
+      const anhLoi = khungAnhLoi('Ảnh lỗi');
       const khungLoi = el('div', { class: 'loi-ng' }, t.loaiLoi.goc, anhLoi.goc);
       const nhacCa = el('p', { class: 'nhac', hidden: true }, 'Ca đêm: chọn ngày bắt đầu ca');
       const tongGio = el('p', { class: 'nhac so', role: 'status', hidden: true });
@@ -1670,22 +1683,25 @@
     function duocSua(p) {
       return !p.daHuy && (ct.nguoi.vaiTro === 'totruong' || p.maNV === ct.nguoi.ma);
     }
+    /** Khối ảnh đã gửi kèm phiếu, tự tải; không có ảnh thì ẩn. */
+    function khoiAnhGui(so, tenAnh) {
+      const khoi = el('div', { class: 'anh-xem' }, el('p', { class: 'phu', role: 'status' }, 'Đang tải ảnh…'));
+      goi('apiAnhNG', so).then(function (ds) {
+        thay(khoi, ds.filter(function (x) { return DANG_ANH.test(x.anh); }).map(function (x, i) {
+          const h = el('img', { class: 'anh-to', alt: tenAnh + ' ' + (i + 1) });
+          h.src = x.anh;
+          return h;
+        }));
+        khoi.hidden = !khoi.childNodes.length;
+      }).catch(function (e) { if (!boQua(e)) thay(khoi, el('p', { class: 'phu' }, 'Không tải được ảnh. Đóng rồi mở lại phiếu để thử lại.')); });
+      return khoi;
+    }
     function moChiTiet(p) {
       const dong = function (nhan, v) { return v === '' || v === null || v === undefined ? null : el('div', {}, el('dt', {}, nhan), el('dd', {}, v)); };
       const c = timChiTiet(p.maKhuon, p.chiTiet);
       const anh = c && khungAnh(false);
       if (c) anh.dat(c);
-      const anhLoi = p.trangThai === NG && ct.danhMuc.loailoi && el('div', { class: 'anh-xem' }, el('p', { class: 'phu', role: 'status' }, 'Đang tải ảnh lỗi…'));
-      if (anhLoi) {
-        goi('apiAnhNG', p.soPhieu).then(function (ds) {
-          thay(anhLoi, ds.filter(function (x) { return DANG_ANH.test(x.anh); }).map(function (x, i) {
-            const h = el('img', { class: 'anh-to', alt: 'Ảnh lỗi ' + (i + 1) });
-            h.src = x.anh;
-            return h;
-          }));
-          anhLoi.hidden = !anhLoi.childNodes.length;
-        }).catch(function (e) { if (!boQua(e)) thay(anhLoi, el('p', { class: 'phu' }, 'Không tải được ảnh lỗi. Đóng rồi mở lại phiếu để thử lại.')); });
-      }
+      const anhLoi = p.trangThai === NG && ct.danhMuc.loailoi && khoiAnhGui(p.soPhieu, 'Ảnh lỗi');
       moHop('Phiếu ' + p.soPhieu, [anh && anh.goc, el('dl', { class: 'chi-tiet' },
         dong('Trạng thái', cacNhan(p)),
         dong('Ngày làm', ngayChu(p.ngayLam)), dong('Ca', p.ca), dong('Người làm', p.nguoiLam + ' (' + p.maNV + ')'),
@@ -1732,6 +1748,199 @@
     }
     function nutPhieu(p) {
       return lienKet(p.soPhieu, function () { moChiTiet(p); });
+    }
+
+    // ------------------------------------------------------------ Bảo trì, bảo dưỡng máy
+    function tenLoaiBT(loai) { return loai === SU_CO ? 'Máy hỏng' : loai; }
+    function nhanBT(p) {
+      const chu = p.mucDo || p.ketQua;
+      const lop = { 'Dừng máy': ' ng', 'Không đạt, phải sửa': ' ng', 'Ảnh hưởng gia công': ' dang', 'Cần theo dõi': ' dang', 'Đạt': ' xong' }[chu] || '';
+      return el('span', { class: 'cac-nhan' }, p.daHuy && el('span', { class: 'nhan-tt' }, 'Đã hủy'), el('span', { class: 'nhan-tt' + lop }, chu));
+    }
+    function moBaoTri(p) {
+      const dong = function (nhan, v) { return v ? el('div', {}, el('dt', {}, nhan), el('dd', {}, v)) : null; };
+      const gon = { soPhieu: p.soPhieu, ngayLam: p.ngay, nguoiLam: p.nguoiBao, loaiViec: tenLoaiBT(p.loai) + ' ' + p.may };
+      const hong = p.loai === SU_CO;
+      moHop('Phiếu ' + p.soPhieu, [el('dl', { class: 'chi-tiet' },
+        dong('Loại', tenLoaiBT(p.loai)), dong('Máy', p.may), dong(hong ? 'Mức độ' : 'Kết quả', nhanBT(p)),
+        dong(hong ? 'Ngày hỏng' : 'Ngày làm', ngayChu(p.ngay)), dong(hong ? 'Hiện tượng' : 'Việc đã làm', p.noiDung), dong('Vật tư đã thay', p.vatTu),
+        dong(hong ? 'Người báo' : 'Người làm', p.nguoiBao + ' (' + p.maNV + ')'), dong('Nhập lúc', gioChu(p.taoLuc)),
+        p.daHuy && dong('Hủy lúc', gioChu(p.huyLuc) + ', ' + p.nguoiHuy)
+      ), khoiAnhGui(p.soPhieu, 'Ảnh máy')], [
+        ct.nguoi.vaiTro === 'totruong' && nut('Xóa hẳn', function () {
+          hoiBoPhieu(gon, 'Xóa hẳn', 'Phiếu và ảnh sẽ mất khỏi Google Sheet, không lấy lại được trong app. Nếu đã nhận vào sổ bảo trì thì phần trong sổ vẫn còn.', 'Đã xóa phiếu ',
+            function () { return goi('apiXoaBaoTri', p.soPhieu, p.taoLuc); });
+        }, 'nguy'),
+        duocSua(p) && nut('Hủy phiếu', function () {
+          hoiBoPhieu(gon, 'Hủy phiếu', 'Phiếu đã hủy không mở lại được. Nếu tổ trưởng đã nhận vào sổ bảo trì thì phần trong sổ vẫn còn.', 'Đã hủy phiếu ',
+            function () { return goi('apiHuyBaoTri', p.soPhieu); });
+        }, 'nguy'),
+        nut('Đóng', function () { dongHop(); }, 'chinh')
+      ]);
+    }
+
+    function manBaoTri() {
+      const dm = ct.baoTri;
+      const loai = el('div', { class: 'chon-pt hai', role: 'radiogroup', 'aria-label': 'Loại phiếu' }, [SU_CO, BAO_DUONG].map(function (v) {
+        return el('label', {}, el('input', { type: 'radio', name: 'b-loai', value: v, change: function () { xoaBao(); ve(); } }), el('span', {}, tenLoaiBT(v)));
+      }));
+      const layLoai = function () { return loai.querySelector('input:checked').value; };
+      const datLoai = function (v) { loai.querySelectorAll('input').forEach(function (r) { r.checked = r.value === v; }); };
+      const t = {
+        ngay: truongNgay('b-ngay', 'Ngày'),
+        may: truong('b-may', 'Máy', oChon(dm.may, 'Chọn máy')),
+        mucDo: truong('b-muc', 'Mức độ', oChon(dm.mucDo, 'Chọn mức độ')),
+        noiDung: truong('b-noidung', '', el('textarea', { class: 'o', rows: 3, maxlength: 500 })),
+        ketQua: truong('b-ketqua', 'Kết quả', oChon(dm.ketQua, 'Chọn kết quả')),
+        vatTu: truong('b-vattu', 'Vật tư đã thay', oChu({ maxlength: 200 }))
+      };
+      t.vatTu.phu.textContent = 'nếu có';
+      const cot = Object.keys(t);
+      const anh = khungAnhLoi('Ảnh máy');
+      const baoXong = el('div', { class: 'bao duoc', role: 'status', tabindex: '-1', hidden: true });
+      const baoLoi = el('div', { class: 'bao hong', role: 'alert', hidden: true });
+      const nutGui = el('button', { type: 'submit', class: 'nut chinh rong' });
+      const vung = el('fieldset', { class: 'bieu-mau' }, baoXong, loai, el('div', { class: 'hang' }, t.ngay.goc, t.may.goc),
+        t.mucDo.goc, t.noiDung.goc, t.ketQua.goc, t.vatTu.goc, anh.goc, baoLoi, nutGui);
+      const cho = el('div');
+      let khoaGui = khoaMoi();
+      let tuDoiNgay = false;
+      let dangGui = false;
+      let tienDo = '';
+      let luot = 0;
+
+      function ve() {
+        const hong = layLoai() === SU_CO;
+        t.ngay.chuNhan.textContent = hong ? 'Ngày hỏng' : 'Ngày làm';
+        t.noiDung.chuNhan.textContent = hong ? 'Hiện tượng' : 'Việc đã làm';
+        t.noiDung.o.placeholder = t.may.o.value === MAY_KHAC ? 'Ghi rõ tên máy trước' : hong ? 'VD: máy báo lỗi 401 trục X, dừng giữa chừng' : 'VD: thay lọc nước, vệ sinh bể';
+        t.mucDo.goc.hidden = !hong;
+        t.ketQua.goc.hidden = t.vatTu.goc.hidden = hong;
+        nutGui.textContent = dangGui ? tienDo || 'Đang gửi…' : hong ? 'Báo máy hỏng' : 'Lưu bảo dưỡng';
+      }
+      function xoaBao() {
+        cot.forEach(function (k) { t[k].bao(''); });
+        baoLoi.hidden = baoXong.hidden = true;
+      }
+      function moi() {
+        khoaGui = khoaMoi();
+        tuDoiNgay = false;
+        cot.forEach(function (k) { t[k].o.value = ''; });
+        t.ngay.dat(ct.homNay);
+        anh.nap(null);
+      }
+      function kiem() {
+        const g = { loai: layLoai() };
+        const hong = g.loai === SU_CO;
+        cot.forEach(function (k) { g[k] = t[k].goc.hidden ? '' : chuGon(t[k].o.value); });
+        const loi = {};
+        if (!g.ngay) loi.ngay = 'Chưa chọn ngày.';
+        else if (g.ngay > ct.homNay && g.ngay > ngayVN()) loi.ngay = 'Ngày không được ở tương lai.';
+        if (!g.may) loi.may = 'Chưa chọn máy.';
+        if (hong && !g.mucDo) loi.mucDo = 'Chưa chọn mức độ.';
+        if (!hong && !g.ketQua) loi.ketQua = 'Chưa chọn kết quả.';
+        if (!g.noiDung) loi.noiDung = hong ? 'Chưa ghi hiện tượng.' : 'Chưa ghi việc đã làm.';
+        cot.forEach(function (k) { t[k].bao(loi[k]); });
+        const oLoi = vung.querySelector('[aria-invalid]');
+        if (oLoi) {
+          oLoi.scrollIntoView({ block: 'center' });
+          oLoi.focus({ preventScroll: true });
+          return null;
+        }
+        if (anh.dangNen()) {
+          anh.bao('Ảnh đang xử lý, chờ một chút rồi bấm gửi lại.');
+          return null;
+        }
+        return g;
+      }
+      function gui(e) {
+        e.preventDefault();
+        if (dangGui) return;
+        xoaBao();
+        const g = kiem();
+        if (!g) return;
+        dangGui = vung.disabled = true;
+        ve();
+        let daLuu = null;
+        goi('apiTaoBaoTri', g, khoaGui).then(function (p) {
+          // Lần gửi trước đã lưu rồi bị hủy: gửi thành phiếu mới, ảnh gửi lại từ đầu.
+          if (!p.daHuy) return p;
+          khoaGui = khoaMoi();
+          anh.guiLai();
+          return goi('apiTaoBaoTri', g, khoaGui);
+        }).then(function (p) {
+          daLuu = p;
+          return anh.gui(p, function (chu) { tienDo = chu; ve(); });
+        }).then(function () {
+          dangGui = vung.disabled = false;
+          tienDo = '';
+          moi();
+          ve();
+          thay(baoXong, el('p', {}, 'Đã gửi phiếu ' + daLuu.soPhieu + '. Tổ trưởng sẽ xác nhận vào sổ bảo trì.'));
+          baoXong.hidden = false;
+          tai();
+          if (app.man === 'baotri') {
+            window.scrollTo(0, 0);
+            baoXong.focus({ preventScroll: true });
+          }
+        }).catch(function (e2) {
+          dangGui = vung.disabled = false;
+          tienDo = '';
+          if (boQua(e2)) return;
+          ve();
+          const tin = e2.code ? e2.message : LOI_MANG.message;
+          // khoaGui không đổi nên bấm lại chỉ gửi tiếp phần còn thiếu, không tạo phiếu thứ hai.
+          thay(baoLoi, el('p', {}, daLuu ? 'Phiếu ' + daLuu.soPhieu + ' đã lưu, nhưng ảnh chưa gửi hết. ' + tin + ' Bấm nút gửi lần nữa để gửi tiếp ảnh, hoặc bỏ ảnh rồi gửi.' : tin));
+          baoLoi.hidden = false;
+          baoLoi.scrollIntoView({ block: 'center' });
+          nutGui.focus({ preventScroll: true });
+        });
+      }
+      function tai() {
+        const l = ++luot;
+        thay(cho, khoiDangTai());
+        goi('apiBaoTri').then(function (ds) {
+          if (l !== luot) return;
+          thay(cho, ds.length ? el('ul', { class: 'ds-the' }, ds.map(function (p) {
+            return el('li', { class: 'the the-phieu' + (p.daHuy ? ' da-huy' : '') },
+              el('div', { class: 'the-dau so' }, lienKet(p.soPhieu, function () { moBaoTri(p); }), nhanBT(p)),
+              el('div', { class: 'gach' }, el('p', { class: 'ten' }, tenLoaiBT(p.loai) + ' · ' + p.may), el('p', {}, p.noiDung)),
+              el('div', { class: 'the-chan so' }, [ngayChu(p.ngay), p.nguoiBao].map(function (x) { return el('span', { class: 'gach' }, x); })));
+          })) : khoiRong('Chưa có phiếu bảo trì, bảo dưỡng nào.'));
+        }).catch(function (e) {
+          if (l === luot && !boQua(e)) thay(cho, khoiLoi(e.code ? e : LOI_MANG, tai));
+        });
+      }
+
+      t.ngay.o.addEventListener('change', function () { tuDoiNgay = true; });
+      t.may.o.addEventListener('change', ve);
+      datLoai(SU_CO);
+      moi();
+      ve();
+      return {
+        goc: el('section', { class: 'man nhap' }, el('form', { class: 'the khung', novalidate: true, submit: gui }, vung), el('h2', { class: 'ten-ds' }, 'Phiếu gần đây'), cho),
+        khiMo: function () {
+          app.kiemNgay();
+          if (!tuDoiNgay && !dangGui) t.ngay.dat(ct.homNay);
+          tai();
+        },
+        chup: function () {
+          const v = {};
+          cot.forEach(function (k) { v[k] = t[k].o.value; });
+          return { loai: layLoai(), v: v, khoaGui: khoaGui, tuDoiNgay: tuDoiNgay, anh: anh.chup() };
+        },
+        nap: function (d) {
+          khoaGui = d.khoaGui;
+          tuDoiNgay = d.tuDoiNgay;
+          datLoai(d.loai);
+          cot.forEach(function (k) { if (t[k].dat) t[k].dat(d.v[k]); else t[k].o.value = d.v[k]; });
+          anh.dat(d.anh);
+          ve();
+        },
+        coNoiDung: function () {
+          return anh.chup().ds.length > 0 || cot.some(function (k) { return k !== 'ngay' && t[k].o.value !== ''; });
+        }
+      };
     }
 
     // ------------------------------------------------------------ Lịch sử
@@ -1945,7 +2154,7 @@
     function manNhanVien() {
       return { goc: el('section', { class: 'man nhanvien' }, el('ul', { class: 'the' }, ct.nhanVien.map(function (nv) {
         return el('li', { class: 'nv' },
-          el('div', {}, el('p', { class: 'ten' }, nv.ten), el('p', { class: 'phu nho so' }, nv.ma + ' · ' + (nv.vaiTro === 'totruong' ? 'Tổ trưởng' : 'Thợ'))),
+          el('div', {}, el('p', { class: 'ten' }, nv.ten), el('p', { class: 'phu nho so' }, nv.ma + ' · ' + (nv.vaiTro === 'totruong' ? 'Tổ trưởng' : 'Nhân viên'))),
           nv.ma !== ct.nguoi.ma && el('button', { type: 'button', class: 'nut', 'aria-label': 'Cấp PIN cho ' + nv.ten, click: function () { hoiCapPin(nv); } }, 'Cấp PIN'));
       }))) };
     }
