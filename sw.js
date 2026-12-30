@@ -3,7 +3,7 @@
 const PHAM_VI = new URL('./', self.location).href;
 // github.io dùng chung nguồn với trang khác: tên cache có tiền tố của app và đường dẫn, chỉ dọn đúng phần này.
 const TIEN_TO = 'bccv-' + new URL(PHAM_VI).pathname + '-';
-const CACHE = TIEN_TO + 'b09defa71030';
+const CACHE = TIEN_TO + '39015bf5bd8c';
 const VO = ["", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-180.png"].map(function (d) { return PHAM_VI + d; });
 
 self.addEventListener('install', function (e) {

@@ -1484,7 +1484,7 @@
       };
     }
 
-    // ------------------------------------------------------------ Phiếu: xem và hủy
+    // ------------------------------------------------------------ Phiếu: xem, hủy và xóa
     function duocSua(p) {
       return !p.daHuy && (ct.nguoi.vaiTro === 'totruong' || p.maNV === ct.nguoi.ma);
     }
@@ -1502,23 +1502,32 @@
         p.suaLuc !== p.taoLuc && dong('Sửa lần cuối', gioChu(p.suaLuc) + ', ' + p.nguoiSua),
         p.daHuy && dong('Hủy lúc', gioChu(p.huyLuc) + ', ' + p.nguoiHuy)
       )], [
+        ct.nguoi.vaiTro === 'totruong' && nut('Xóa hẳn', function () { hoiXoa(p); }, 'nguy'),
         duocSua(p) && nut('Hủy phiếu', function () { hoiHuy(p); }, 'nguy'),
         duocSua(p) && nut('Sửa', function () { dongHop(true); app.form.batDauSua(p); }),
         nut('Đóng', function () { dongHop(); }, 'chinh')
       ]);
     }
     function hoiHuy(p) {
-      const h = moHop('Hủy phiếu ' + p.soPhieu + '?', [
+      hoiBoPhieu(p, 'Hủy phiếu', 'Phiếu đã hủy không tính vào tiến độ và không mở lại được.', 'Đã hủy phiếu ',
+        function () { return goi('apiHuyPhieu', p.soPhieu); });
+    }
+    function hoiXoa(p) {
+      hoiBoPhieu(p, 'Xóa hẳn', 'Phiếu sẽ mất khỏi Google Sheet và Lịch sử, không lấy lại được trong app. Muốn giữ dấu vết thì dùng Hủy phiếu.', 'Đã xóa phiếu ',
+        function () { return goi('apiXoaPhieu', p.soPhieu, p.suaLuc); });
+    }
+    function hoiBoPhieu(p, viec, canhBao, daXong, lam) {
+      const h = moHop((viec === 'Xóa hẳn' ? 'Xóa hẳn phiếu ' : 'Hủy phiếu ') + p.soPhieu + '?', [
         el('p', {}, ngayChu(p.ngayLam) + ', ' + p.nguoiLam + ', ' + p.loaiViec + (p.maKhuon ? ', khuôn ' + p.maKhuon : '') + '.'),
-        el('p', {}, 'Phiếu đã hủy không tính vào tiến độ và không mở lại được.')
+        el('p', {}, canhBao)
       ], [
         nut('Giữ phiếu', function () { dongHop(); }),
-        nut('Hủy phiếu', function () {
+        nut(viec, function () {
           h.bao('');
           h.khoa(true);
-          goi('apiHuyPhieu', p.soPhieu).then(function () {
+          lam().then(function () {
             dongHop();
-            tinNhanh('Đã hủy phiếu ' + p.soPhieu + '.');
+            tinNhanh(daXong + p.soPhieu + '.');
             app.taiLai();
           }).catch(function (e) {
             if (boQua(e)) return;
